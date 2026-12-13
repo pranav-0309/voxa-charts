@@ -6,6 +6,9 @@ the truth about your data — gaps, staleness, and revisions included.
 
 > No charting library under it. No framework around it. One core you could reimplement in Dart.
 
+**Live demo:** <https://voxa-charts-harness.onrender.com/> — login `demo` / `demo1234`
+(Render free tier, so give it a few seconds to wake).
+
 Built for the Twelve Data real-time market charts hackathon. The repo holds two things: the
 library (the deliverable) and a small server harness that feeds it real bars.
 
@@ -275,7 +278,8 @@ docs/              idea.md · contracts.md · api.md · deploy.md · ...
 ## Deployment and publishing
 
 The harness ships as one container (`Dockerfile`) on Render's free web service (`render.yaml`):
-WebSockets included, spins down when idle, so warm it up before a demo. Set
+<https://voxa-charts-harness.onrender.com/>. WebSockets included, spins down when idle, so warm
+it up before a demo. Set
 `TWELVEDATA_API_KEY` in the dashboard; `SESSION_SECRET` is generated. Login stays
 `demo` / `demo1234` so a judge is never blocked.
 
