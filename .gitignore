@@ -8,3 +8,6 @@ dist/
 # Local design notes and hackathon material stay out of the repo.
 docs/
 graphify-out/
+ai-transcripts/
+ai-transcripts.zip
+session-*.md
