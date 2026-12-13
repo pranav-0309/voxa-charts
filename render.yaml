@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: voxa-charts-harness
+    runtime: docker
+    plan: free
+    region: virginia
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SYMBOLS
+        value: BTC/USD,EUR/USD
+      # Login stays demo / demo1234 (env.ts defaults) so a judge is never blocked.
+      - key: TWELVEDATA_API_KEY
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: API_KEY
+        generateValue: true

@@ -237,26 +237,23 @@ examples/          vanilla.html · replay.html · fixtures/ · src/ templates ·
 docs/              idea.md · contracts.md · api.md · deploy.md · ...
 ```
 
-## Decisions and cuts
-
-Defended in `docs/idea.md`; the short version:
-
-- **No MCP/agent in this build.** `/api/agent/*` stays guarded; no agent tools, no LLM. An agent
-  is an argument that the API is legible, and it competes with the engine for the clock.
-- **No `trendline` or `label` drawings.** Both need drag-editing and hit-test handles to feel
-  finished; three drawing types cover the demo. Cut, not pending.
-- **No expression DSL, no backtests, no Postgres, no export URLs.** Each is a phase that buys no
-  new engine. Strategy engines are how a chart project becomes an unfinished product.
-- **No fluent builder, no plugin system, no theming engine.** Every one is a way for your
-  integration to differ from ours.
-
 ## Deployment and publishing
 
-Prepared, not executed: **`docs/deploy.md`** — Fly.io one-Machine config for the harness
-(`fly deploy --ha=false`, `iad`/`ewr`, $3.69/mo), optional Neon persistence, and the npm
-publish runbook (unscoped `voxa-charts`, `npm pack` dry run with README/LICENSE in the tarball,
-`npm publish --access public`, API freeze). The library
-itself is never hosted: shipping a live URL is the demo, shipping a port is the product.
+The harness ships as one container (`Dockerfile`) on Render's free web service (`render.yaml`):
+WebSockets included, spins down when idle, so warm it up before a demo. Set
+`TWELVEDATA_API_KEY` in the dashboard; `SESSION_SECRET` is generated. Login stays
+`demo` / `demo1234` so a judge is never blocked.
+
+The library publishes to npm as **`voxa-charts`**:
+
+```sh
+pnpm check && pnpm test && pnpm build
+cd packages/chart && npm publish --access public
+```
+
+After that, `unpkg`/`jsDelivr` serve `voxa-charts/dist/voxa-charts.umd.js` for a plain `<script>`
+tag. The library itself is never hosted: shipping a live URL is the demo, shipping a port is the
+product.
 
 ## License
 
