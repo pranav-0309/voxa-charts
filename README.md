@@ -32,13 +32,48 @@ This is enforced, not promised: `tsconfig.core.json` compiles `src/core/**` **wi
 lib**, so `document` is a compile error inside the core. `packages/chart` ships
 `"dependencies": {}` — every dependency would be a Dart rewrite in the port.
 
-## Quick start
+## Run it locally
+
+Node 22+ and pnpm 12 (`npm i -g pnpm`). Nothing else — the library has zero dependencies.
 
 ```sh
 pnpm install
 pnpm check   # 3 x tsc --noEmit (core without DOM lib, chart, harness)
 pnpm test    # node:test via tsx — all core math, API, server and security gates
 pnpm build   # bundles + declarations + self-contained examples + the harness UI
+```
+
+### The harness (live bars, WebSockets, chaos controls)
+
+Run `pnpm build` first: it produces the harness UI at `packages/harness/dist/ui`, and the server
+serves it. Then:
+
+```sh
+cp .env.example .env          # Windows: Copy-Item .env.example .env
+# edit .env: paste TWELVEDATA_API_KEY=... to stream live bars.
+# Leave it empty and the server boots a labelled replay feed instead — same code path.
+pnpm start                    # http://localhost:8787   (pnpm dev = tsx watch)
+```
+
+Open <http://localhost:8787>. The login is prefilled (`demo` / `demo1234`; change it with
+`APP_USER` / `APP_PASSWORD` in `.env`). That page is the engine fed by the server's single
+WebSocket — pan, zoom, switch timeframe, then the chaos buttons (duplicate, out-of-order, stall,
+reconnect, drop 3 bars). Two more things worth trying: `GET /api/health` reports uptime, WS
+clients and whether the feed is `key-present` or `replay`; and the same URL on a phone gives
+pinch-zoom and long-press. `PORT` in `.env` moves the server.
+
+### The examples (no server, no key, no build)
+
+`examples/vanilla.html` and `examples/replay.html` are self-contained: double-click either one.
+It opens over `file://` with the bundle and 600 deterministic bars inlined — no build step, no
+network, no login.
+
+## Use it
+
+Published as **`voxa-charts`** on npm — <https://www.npmjs.com/package/voxa-charts>
+
+```sh
+npm i voxa-charts
 ```
 
 Three ways to consume it, all from one source:
