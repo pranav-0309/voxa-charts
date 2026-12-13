@@ -2,9 +2,8 @@
 # WebSockets, so it needs a long-lived container, not a serverless function.
 FROM node:22-slim
 
-ENV PNPM_HOME=/pnpm
-ENV PATH=$PNPM_HOME:$PATH
-RUN corepack enable && corepack prepare pnpm@12.4.1 --activate
+# npm, not corepack: bundled corepack keys can lag a new pnpm major.
+RUN npm install -g pnpm@12.4.1
 
 WORKDIR /app
 
