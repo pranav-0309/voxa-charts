@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // The portability boundary: no DOM lib, so `document` is a compile error in core/.
+    "lib": ["ES2023"]
+  },
+  "include": ["src/core/**/*.ts"],
+  "exclude": ["**/*.test.ts"]
+}

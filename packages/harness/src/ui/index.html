@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Voxa Charts — harness</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="login" class="gate">
+    <form id="login-form" class="card" autocomplete="on">
+      <h1>Voxa Charts</h1>
+      <p class="sub">harness — demo login is prefilled</p>
+      <label class="sr-only" for="login-user">User</label>
+      <input id="login-user" name="user" type="text" value="demo" autocomplete="username">
+      <label class="sr-only" for="login-pass">Password</label>
+      <input id="login-pass" name="password" type="password" value="demo1234" autocomplete="current-password">
+      <button type="submit">Sign in</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </div>
+
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand">Voxa&nbsp;Charts <span class="sub">harness</span></div>
+      <label class="sr-only" for="symbol">Symbol</label>
+      <select id="symbol"></select>
+      <div id="timeframes" class="tf-group" role="group" aria-label="Timeframe"></div>
+      <label class="switch"><input id="sessions" type="checkbox"> <span>Session levels</span></label>
+      <div class="spacer"></div>
+      <nav class="tools" aria-label="Chart tools">
+        <button type="button" class="tool" data-panel="stats" aria-controls="panel-stats" aria-expanded="false">Stats</button>
+        <button type="button" class="tool" data-panel="chaos" aria-controls="panel-chaos" aria-expanded="false">Chaos</button>
+        <button type="button" class="tool" data-panel="compare" aria-controls="panel-compare" aria-expanded="false">Compare</button>
+        <button type="button" class="tool" data-panel="indicators" aria-controls="panel-indicators" aria-expanded="false">Indicators</button>
+        <button type="button" class="tool" data-panel="drawings" aria-controls="panel-drawings" aria-expanded="false">Drawings</button>
+      </nav>
+      <button id="png" type="button" aria-label="Download chart as PNG" title="Download PNG">⤓ PNG</button>
+      <span id="status" class="status off" role="status">disconnected</span>
+      <button id="logout" type="button">Log out</button>
+    </header>
+
+    <main class="layout">
+      <section id="chart" class="chart-box" aria-label="Chart"></section>
+      <p id="notice" class="notice" role="status" aria-live="polite"></p>
+
+      <div id="overlay" class="overlay" hidden>
+        <section id="panel-stats" class="panel" data-panel-body="stats" role="dialog" aria-label="Stats" hidden>
+          <div class="panel-head">
+            <h2>Stats <span class="sub">the honesty channel</span></h2>
+            <button type="button" class="panel-close" data-close aria-label="Close stats">✕</button>
+          </div>
+          <div id="stats"></div>
+        </section>
+
+        <section id="panel-chaos" class="panel" data-panel-body="chaos" role="dialog" aria-label="Chaos" hidden>
+          <div class="panel-head">
+            <h2>Chaos <span class="sub">make the feed lie</span></h2>
+            <button type="button" class="panel-close" data-close aria-label="Close chaos">✕</button>
+          </div>
+          <div class="btn-row"><button type="button" data-chaos="duplicate">Duplicate</button><p class="hint">client-side — resend the last tick, duplicates++</p></div>
+          <div class="btn-row"><button type="button" data-chaos="out-of-order">Out-of-order</button><p class="hint">client-side — correct the bar 5 back; outOfOrder++ and a revision flash</p></div>
+          <div class="btn-row"><button type="button" data-chaos="drop">Drop 3 bars</button><p class="hint">replay: server clock jump — a gap hatch says 3 (live: a synthetic 3-bar gap is injected client-side)</p></div>
+          <div class="btn-row"><button type="button" data-chaos="stall">Stall</button><p class="hint">stall simulates an outage 3 bars ago; staleness appears immediately</p></div>
+          <div class="btn-row"><button type="button" data-chaos="resume">Resume</button><p class="hint">restart the feed</p></div>
+          <div class="btn-row"><button type="button" data-chaos="reset">Reset</button><p class="hint">clear every chaos effect</p></div>
+          <div class="btn-row"><button id="reconnect" type="button">Reconnect</button><p class="hint">client-side: refetch + setSeries — no jump, no flash</p></div>
+        </section>
+
+        <section id="panel-compare" class="panel" data-panel-body="compare" role="dialog" aria-label="Compare" hidden>
+          <div class="panel-head">
+            <h2>Compare</h2>
+            <button type="button" class="panel-close" data-close aria-label="Close compare">✕</button>
+          </div>
+          <div class="row">
+            <label class="sr-only" for="compare-select">Comparison symbol</label>
+            <select id="compare-select"></select>
+            <button id="compare-add" type="button">Add</button>
+          </div>
+          <div class="btn-row">
+            <button id="compare-mode" type="button" aria-pressed="false">Beta-adjust: off</button>
+            <p class="hint">raw % · or excess return after the primary's co-movement</p>
+          </div>
+          <div class="btn-row">
+            <button id="compare-anchor" type="button">Anchor at crosshair</button>
+            <p class="hint">hover a bar, then click — the anchor survives pan, zoom and timeframe switches</p>
+          </div>
+          <div class="btn-row">
+            <button id="compare-reset" type="button">Reset anchor</button>
+            <p class="hint">re-pin to the current left edge</p>
+          </div>
+          <div id="compare-chips" class="chips"></div>
+          <p class="hint">up to 3 lines, rebased to 0% at the pinned anchor (%)</p>
+        </section>
+
+        <section id="panel-indicators" class="panel" data-panel-body="indicators" role="dialog" aria-label="Indicators" hidden>
+          <div class="panel-head">
+            <h2>Indicators</h2>
+            <button type="button" class="panel-close" data-close aria-label="Close indicators">✕</button>
+          </div>
+          <div id="indicator-buttons" class="btn-grid">
+            <button type="button" data-ind="sma20">SMA 20</button>
+            <button type="button" data-ind="ema9">EMA 9</button>
+            <button type="button" data-ind="ema20">EMA 20</button>
+            <button type="button" data-ind="ema50">EMA 50</button>
+            <button type="button" data-ind="ema200">EMA 200</button>
+            <button type="button" data-ind="rsi14">RSI 14</button>
+            <button type="button" data-ind="macd">MACD</button>
+            <button type="button" data-ind="bb20">BB 20</button>
+            <button type="button" data-ind="vwap">VWAP</button>
+            <button type="button" data-ind="atr14">ATR 14</button>
+          </div>
+          <div id="indicator-chips" class="chips"></div>
+        </section>
+
+        <section id="panel-drawings" class="panel" data-panel-body="drawings" role="dialog" aria-label="Drawings" hidden>
+          <div class="panel-head">
+            <h2>Drawings</h2>
+            <button type="button" class="panel-close" data-close aria-label="Close drawings">✕</button>
+          </div>
+          <div class="btn-grid">
+            <button type="button" data-draw="hline">H-line @ close</button>
+            <button type="button" data-draw="zone">Zone (last 20)</button>
+            <button type="button" data-draw="marker">Marker (last bar)</button>
+            <button type="button" data-draw="clear">Clear all</button>
+          </div>
+          <p class="hint">price/time coordinates — they survive zoom, resize and tf switches</p>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

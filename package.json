@@ -1,0 +1,22 @@
+{
+  "name": "voxa-charts-workspace",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "tsc -p packages/chart/tsconfig.core.json --noEmit && tsc -p packages/chart/tsconfig.json --noEmit && tsc -p packages/harness/tsconfig.json --noEmit",
+    "test": "node scripts/test.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "tsx packages/harness/src/server/index.ts",
+    "dev": "tsx watch packages/harness/src/server/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}

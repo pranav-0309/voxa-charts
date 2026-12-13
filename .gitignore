@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.local
+*.log
+.DS_Store
+
+# Local design notes and hackathon material stay out of the repo.
+docs/
+graphify-out/

@@ -1,0 +1,24 @@
+{
+  "name": "voxa-charts",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "sideEffects": ["./dist/voxa-charts-element.js", "./dist/voxa-charts-element.mjs"],
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/voxa-charts.js"
+    },
+    "./element": {
+      "types": "./dist/types/elements/index.d.ts",
+      "import": "./dist/voxa-charts-element.mjs"
+    }
+  },
+  "unpkg": "./dist/voxa-charts.umd.js",
+  "jsdelivr": "./dist/voxa-charts.umd.js",
+  "files": ["dist", "README.md", "LICENSE"],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {}
+}

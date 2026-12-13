@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voxa-charts — fixture replay</title>
+<style>
+  body { margin: 0; background: #0b0e11; color: #e6e8eb; font: 14px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: #8b949e; margin: 0 0 16px; }
+  #chart { height: 420px; border: 1px solid #1f2630; border-radius: 6px; overflow: hidden; }
+  .stats {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;
+    margin: 12px 0;
+  }
+  .stat { background: #151a21; border: 1px solid #1f2630; border-radius: 6px; padding: 8px 10px; }
+  .stat b { display: block; font: 11px/1.4 ui-monospace, Consolas, monospace; color: #8b949e; font-weight: 500; }
+  .stat span { font: 600 16px/1.4 ui-monospace, Consolas, monospace; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
+  button {
+    min-height: 44px; min-width: 44px; padding: 0 18px;
+    background: #151a21; color: #e6e8eb; border: 1px solid #2b3440; border-radius: 6px;
+    font: 600 13px/1 system-ui, sans-serif; cursor: pointer;
+  }
+  button:hover { background: #1f2630; }
+  button:active { background: #2b3440; }
+  button.chaos { border-color: #7a4a45; }
+  label { color: #8b949e; font-size: 13px; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; }
+  input[type="range"] { width: 180px; accent-color: #3d7bff; height: 44px; }
+  #status { font: 12px/1.6 ui-monospace, Consolas, monospace; color: #8b949e; min-height: 2.4em; margin-top: 8px; }
+  .legend { font-size: 12px; color: #8b949e; margin-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>voxa-charts — fixture replay through pushUpdate</h1>
+  <p class="sub">
+    Zero backend: a recorded 600-bar BTC/USD tape is pushed one bar at a time through the public API.
+    The chaos buttons simulate what a host does to a live feed.
+  </p>
+  <div id="chart"></div>
+  <div class="stats">
+    <div class="stat"><b>barsInView</b><span id="s-bars">0</span></div>
+    <div class="stat"><b>fps</b><span id="s-fps">0</span></div>
+    <div class="stat"><b>lag ms</b><span id="s-lag">0</span></div>
+    <div class="stat"><b>duplicates</b><span id="s-dup">0</span></div>
+    <div class="stat"><b>outOfOrder</b><span id="s-ooo">0</span></div>
+    <div class="stat"><b>gaps</b><span id="s-gaps">0</span></div>
+    <div class="stat"><b>revisions</b><span id="s-rev">0</span></div>
+  </div>
+  <div class="row">
+    <button id="btn-play" type="button">play</button>
+    <label for="speed">speed <input id="speed" type="range" min="1" max="20" value="5"> <span id="speed-out">5 bars/s</span></label>
+    <button id="btn-png" type="button">toPNG</button>
+  </div>
+  <div class="row">
+    <button class="chaos" id="btn-dup" type="button">duplicate</button>
+    <button class="chaos" id="btn-ooo" type="button">out-of-order</button>
+    <button class="chaos" id="btn-drop" type="button">drop 3 bars</button>
+    <button class="chaos" id="btn-stall" type="button">stall</button>
+  </div>
+  <div id="status"></div>
+  <p class="legend">
+    duplicate resends the last bar (counter ticks, nothing moves) · out-of-order corrects a
+    five-bar-old bar (counter ticks, revision flash) · drop skips three bars (a gap hatch where a
+    candle would have lied) · stall silences the feed for 150s so the staleness band appears at the
+    right edge. The chart clock is re-timed to the playback moment, so bars run ahead of the wall
+    clock above 1 bar/s; stall re-anchors it to now before the silence.
+  </p>
+</main>
+<script>/*__VOXA_BUNDLE__*/</script>
+<script>
+var FIXTURE = /*__VOXA_FIXTURE__*/;
+var STEP = 60;
+
+var chart = Voxa.createChart(document.getElementById("chart"), {
+  timeframe: "1m",
+  symbol: "BTC/USD",
+  theme: "dark",
+  touch: true
+});
+chart.setSeries({ symbol: "BTC/USD", timeframe: "1m", bars: [] });
+
+var idx = 0;        // next fixture bar to push
+var tape = [];      // bars as actually sent (drops leave holes in t)
+var baseT = 0;      // chart-clock open time of fixture bar 0
+var playing = false;
+var timer = null;
+var stallTimer = null;
+var countdownTimer = null;
+var speed = 5;
+
+function barTime(i) { return baseT + i * STEP; }
+
+function bar(i) {
+  var b = FIXTURE[i];
+  return { t: barTime(i), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v };
+}
+
+function status(msg) { document.getElementById("status").textContent = msg; }
+
+function follow() {
+  // right-align like the default fit: min(120, sent) bars plus the right pad.
+  // shortcut: a manual zoom during playback is overridden by the next bar,
+  // pause to explore. upgrade if the demo ever needs free exploration live.
+  var last = tape[tape.length - 1].t;
+  var n = Math.min(120, tape.length);
+  chart.setView({ from: last - (n - 1) * STEP, to: last + 2 * STEP });
+}
+
+function schedule() {
+  clearTimeout(timer);
+  timer = setTimeout(function () {
+    pushNext();
+    if (playing) schedule();
+  }, 1000 / speed);
+}
+
+function pushNext() {
+  if (idx >= FIXTURE.length) {
+    pause();
+    status("tape complete — press play to restart");
+    return;
+  }
+  var b = bar(idx);
+  chart.pushUpdate(b);
+  tape.push(b);
+  idx += 1;
+  follow();
+  status("replaying bar " + idx + "/" + FIXTURE.length);
+}
+
+function play() {
+  clearTimeout(stallTimer);
+  clearInterval(countdownTimer);
+  if (idx >= FIXTURE.length) {
+    idx = 0;
+    tape = [];
+  }
+  if (idx === 0) {
+    baseT = Math.floor(Date.now() / 1000);
+    chart.setSeries({ symbol: "BTC/USD", timeframe: "1m", bars: [] });
+  }
+  playing = true;
+  document.getElementById("btn-play").textContent = "pause";
+  schedule();
+}
+
+function pause() {
+  playing = false;
+  clearTimeout(timer);
+  document.getElementById("btn-play").textContent = "play";
+}
+
+document.getElementById("btn-play").addEventListener("click", function () {
+  if (playing) pause();
+  else play();
+});
+
+var speedInput = document.getElementById("speed");
+speedInput.addEventListener("input", function () {
+  speed = Number(speedInput.value);
+  document.getElementById("speed-out").textContent = speed + " bars/s";
+  if (playing) schedule();
+});
+
+document.getElementById("btn-png").addEventListener("click", function () {
+  var a = document.createElement("a");
+  a.href = chart.toPNG();
+  a.download = "voxa-chart.png";
+  a.click();
+});
+
+// --- chaos: simulate what a broken or rude host feed does --------------------
+
+document.getElementById("btn-dup").addEventListener("click", function () {
+  if (tape.length === 0) { status("nothing sent yet"); return; }
+  chart.pushUpdate(tape[tape.length - 1]); // identical resend
+  status("chaos: resent the last bar — duplicates ticks, nothing moves");
+});
+
+document.getElementById("btn-ooo").addEventListener("click", function () {
+  if (tape.length < 6) { status("need a few bars first"); return; }
+  var b = tape[tape.length - 6];
+  var c = Math.round(b.c * 1.0004 * 100) / 100;
+  chart.pushUpdate({ t: b.t, o: b.o, h: Math.max(b.h, c), l: b.l, c: c, v: b.v });
+  status("chaos: corrected a five-bar-old bar — outOfOrder + revisions tick, it flashes for 600ms");
+});
+
+document.getElementById("btn-drop").addEventListener("click", function () {
+  if (idx + 3 >= FIXTURE.length) { status("not enough tape left"); return; }
+  idx += 3;
+  status("chaos: dropped 3 bars — the next bar opens a gap hatch (3 missing)");
+});
+
+document.getElementById("btn-stall").addEventListener("click", function () {
+  pause();
+  if (tape.length > 0) {
+    // re-anchor the chart clock to the wall so silence can age the chart:
+    // buffer and view move together, the picture does not jump.
+    var shift = Math.floor(Date.now() / 1000) - tape[tape.length - 1].t;
+    baseT += shift;
+    tape = tape.map(function (b) {
+      return { t: b.t + shift, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v };
+    });
+    var v = chart.getView();
+    chart.setSeries({ symbol: "BTC/USD", timeframe: "1m", bars: tape });
+    chart.setView({ from: v.from + shift, to: v.to + shift });
+  }
+  var until = Date.now() + 150000;
+  countdownTimer = setInterval(function () {
+    var left = Math.max(0, Math.round((until - Date.now()) / 1000));
+    status("stalled — feed silent; staleness band appears after 2 min (auto-resume in " + left + "s)");
+    if (left <= 0) clearInterval(countdownTimer);
+  }, 1000);
+  stallTimer = setTimeout(function () {
+    status("feed resumed");
+    play();
+  }, 150000);
+});
+
+// --- stats ------------------------------------------------------------------
+
+var cells = {
+  barsInView: document.getElementById("s-bars"),
+  fps: document.getElementById("s-fps"),
+  lastUpdateLagMs: document.getElementById("s-lag"),
+  duplicates: document.getElementById("s-dup"),
+  outOfOrder: document.getElementById("s-ooo"),
+  gaps: document.getElementById("s-gaps"),
+  revisions: document.getElementById("s-rev")
+};
+setInterval(function () {
+  var s = chart.stats;
+  for (var k in cells) cells[k].textContent = String(s[k]);
+}, 500);
+</script>
+</body>
+</html>

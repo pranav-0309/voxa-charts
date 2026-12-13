@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>voxa-charts — vanilla</title>
+<style>
+  body { margin: 0; background: #0b0e11; color: #e6e8eb; font: 14px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  p { color: #8b949e; margin: 0 0 16px; }
+  #chart { height: 420px; border: 1px solid #1f2630; border-radius: 6px; overflow: hidden; }
+  #stats { font: 12px/1.6 ui-monospace, Consolas, monospace; color: #8b949e; margin: 10px 0 16px; white-space: pre-wrap; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  button {
+    min-height: 44px; min-width: 44px; padding: 0 18px;
+    background: #151a21; color: #e6e8eb; border: 1px solid #2b3440; border-radius: 6px;
+    font: 600 13px/1 system-ui, sans-serif; cursor: pointer;
+  }
+  button:hover { background: #1f2630; }
+  button:active { background: #2b3440; }
+  .note { font-size: 12px; color: #8b949e; margin-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>voxa-charts — one file, no build, no network</h1>
+  <p>The UMD bundle and a recorded 600-bar BTC/USD fixture are inlined in this page. Candles, SMA 20, drawings (hline / zone / marker), live stats.</p>
+  <div id="chart"></div>
+  <div id="stats"></div>
+  <div class="row">
+    <button id="btn-resize" type="button">resize</button>
+    <button id="btn-recreate" type="button">destroy &rarr; create</button>
+  </div>
+  <p class="note">
+    Drag pans, wheel/pinch zooms, long-press or mouse-move shows the crosshair (touch works).
+    The fixture is a recording re-timed to the loading minute: leave the page alone for about two
+    minutes and the staleness band appears at the right edge — the chart noticed the data stopped.
+  </p>
+</main>
+<script>/*__VOXA_BUNDLE__*/</script>
+<script>
+var FIXTURE = /*__VOXA_FIXTURE__*/;
+
+var shift = Math.floor(Date.now() / 1000 / 60) * 60 - FIXTURE[FIXTURE.length - 1].t;
+var BARS = FIXTURE.map(function (b) {
+  return { t: b.t + shift, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v };
+});
+
+// Drawings sit inside the default window (the last 120 bars) so they show on load.
+var view0 = BARS.length - 120;
+var hi = BARS[view0];
+var lo = BARS[view0];
+for (var i = view0; i < BARS.length; i++) {
+  if (BARS[i].h > hi.h) hi = BARS[i];
+  if (BARS[i].l < lo.l) lo = BARS[i];
+}
+var mid = (lo.l + hi.h) / 2;
+var DRAWINGS = [
+  { type: "hline", price: hi.h, label: "range high", color: "#3d7bff", dash: "dashed" },
+  {
+    type: "zone",
+    from: { t: BARS[view0 + 30].t, p: mid },
+    to: { t: BARS[view0 + 70].t, p: mid + (hi.h - lo.l) * 0.25 },
+    label: "value area",
+    fill: "rgba(61,123,255,0.12)",
+    color: "#3d7bff"
+  },
+  { type: "marker", t: BARS[view0 + 15].t, p: BARS[view0 + 15].l * 0.998, side: "buy", label: "buy" },
+  { type: "marker", t: BARS[view0 + 100].t, p: BARS[view0 + 100].h * 1.002, side: "sell", label: "sell" }
+];
+
+var host = document.getElementById("chart");
+var statsEl = document.getElementById("stats");
+
+function createIt() {
+  var chart = Voxa.createChart(host, { timeframe: "1m", symbol: "BTC/USD", theme: "dark", touch: true });
+  chart.setSeries({ symbol: "BTC/USD", timeframe: "1m", bars: BARS });
+  chart.setIndicators([{ kind: "sma", period: 20 }]);
+  chart.setDrawings(DRAWINGS);
+  return chart;
+}
+
+var chart = createIt();
+
+document.getElementById("btn-resize").addEventListener("click", function () {
+  host.style.height = host.style.height === "300px" ? "560px" : "300px";
+  chart.resize();
+});
+
+document.getElementById("btn-recreate").addEventListener("click", function () {
+  chart.destroy();
+  chart = createIt();
+});
+
+setInterval(function () {
+  var s = chart.stats;
+  statsEl.textContent =
+    "barsInView " + s.barsInView +
+    "  fps " + s.fps +
+    "  lag " + s.lastUpdateLagMs + "ms" +
+    "  duplicates " + s.duplicates +
+    "  outOfOrder " + s.outOfOrder +
+    "  gaps " + s.gaps +
+    "  revisions " + s.revisions;
+}, 500);
+</script>
+</body>
+</html>
